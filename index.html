@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Total Battle — Stacking Calculator</title>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #0d0f1a; color: #d4c9a8; min-height: 100vh; }
+
+  header {
+    background: linear-gradient(135deg, #1a1200, #2a1a00, #1a1200);
+    border-bottom: 2px solid #b8860b;
+    padding: 18px 24px; display: flex; align-items: center; gap: 14px;
+  }
+  header h1 { font-size: 1.5rem; color: #f0c040; letter-spacing: 1px; text-shadow: 0 0 12px #b8860b88; }
+  header p  { font-size: 0.8rem; color: #a09070; margin-top: 2px; }
+
+  .container { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
+
+  /* PLAYER INFO */
+  .player-bar {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;
+  }
+  @media(max-width:560px){ .player-bar { grid-template-columns: 1fr; } }
+  .player-field { background:#161a2a; border:1px solid #2a3050; border-radius:8px; padding:12px 14px; }
+  .player-field label { display:block; font-size:0.72rem; text-transform:uppercase; letter-spacing:1px; color:#8090b0; margin-bottom:5px; }
+  .player-field input {
+    width:100%; background:#0d0f1a; border:1px solid #3a4060; border-radius:5px;
+    color:#f0e8c8; font-size:0.95rem; padding:7px 10px;
+    outline:none; transition:border-color .2s;
+  }
+  .player-field input:focus { border-color:#b8860b; }
+
+  /* STAT INPUTS */
+  .stats-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 24px; }
+  @media(max-width:560px){ .stats-grid { grid-template-columns: 1fr; } }
+  .stat-card { background:#161a2a; border:1px solid #2a3050; border-radius:8px; padding:14px 16px; }
+  .stat-card label { display:block; font-size:0.75rem; text-transform:uppercase; letter-spacing:1px; margin-bottom:6px; }
+  .stat-card.leadership label { color:#60a0ff; }
+  .stat-card.authority   label { color:#a060ff; }
+  .stat-card.dominance   label { color:#ff8040; }
+  .stat-card input {
+    width:100%; background:#0d0f1a; border:1px solid #3a4060; border-radius:5px;
+    color:#f0e8c8; font-size:1.1rem; font-weight:600; padding:8px 10px;
+    outline:none; transition:border-color .2s;
+  }
+  .stat-card input:focus { border-color:#b8860b; }
+
+  /* SECTION WRAPPER */
+  .section { background:#161a2a; border:1px solid #2a3050; border-radius:8px; margin-bottom:16px; overflow:hidden; }
+  .section-header {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:12px 16px; cursor:pointer; user-select:none; border-bottom:1px solid #2a3050;
+  }
+  .section-header:hover { background:#1c2038; }
+  .section-title { font-size:0.95rem; font-weight:600; letter-spacing:0.5px; }
+  .section.guards   .section-title { color:#60a0ff; }
+  .section.mercs    .section-title { color:#a060ff; }
+  .section.monsters .section-title { color:#ff8040; }
+  .chevron { font-size:0.8rem; color:#6a7090; transition:transform .2s; }
+  .chevron.open { transform:rotate(180deg); }
+
+  /* TIER TOGGLE GRID */
+  .tier-grid { padding: 12px 16px; overflow-x: auto; }
+  .tier-table { border-collapse: collapse; width: 100%; min-width: 440px; }
+  .tier-table th {
+    text-align: center; font-size: 0.78rem; font-weight: 700;
+    letter-spacing: 1px; padding: 6px 10px; border-bottom: 1px solid #2a3050;
+  }
+  .tier-table td { vertical-align: top; padding: 5px 6px; border-right: 1px solid #1e2238; }
+  .tier-table td:last-child { border-right: none; }
+  .tier-row-label {
+    font-size: 0.75rem; font-weight: 700; color: #b8860b; letter-spacing: 1px;
+    padding: 6px 8px !important; white-space: nowrap;
+    vertical-align: middle !important; border-right: 1px solid #2a3050 !important;
+  }
+  .th-e { color: #ff6060; }
+  .th-g { color: #60a0ff; }
+  .th-s { color: #60d060; }
+  .th-m { color: #ff8040; }
+
+  /* TIER TOGGLE CELL */
+  .tier-cell {
+    display: flex; flex-direction: column; gap: 3px;
+    padding: 6px 8px; border-radius: 6px; border: 1px solid #2a3050;
+    cursor: pointer; transition: background .15s, border-color .15s;
+    min-width: 120px;
+  }
+  .tier-cell:hover { background: #1e2240; border-color: #4a5080; }
+  .tier-cell.active { background: #141e14; border-color: #4a7040; }
+  .tier-cell-header { display: flex; align-items: center; gap: 7px; }
+  .tier-toggle { accent-color:#b8860b; width:14px; height:14px; cursor:pointer; flex-shrink:0; }
+  .tier-label { font-size: 0.82rem; font-weight: 700; color: #d4c9a8; }
+  .tier-units { font-size: 0.67rem; color: #5a6080; line-height: 1.55; padding-left: 21px; }
+  .tier-cell.active .tier-units { color: #7a8870; }
+  .tier-empty { color: #3a4060; font-size: 0.72rem; padding: 8px; display:block; }
+
+  /* MERC CHECKBOXES */
+  .unit-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:4px; padding:12px 16px; }
+  .unit-checkbox {
+    display:flex; align-items:center; gap:7px; padding:5px 7px;
+    border-radius:4px; cursor:pointer; font-size:0.78rem;
+    border:1px solid transparent; transition:background .15s,border-color .15s; white-space:nowrap;
+  }
+  .unit-checkbox:hover { background:#1e2240; border-color:#3a4060; }
+  .unit-checkbox input[type=checkbox] { accent-color:#b8860b; width:13px; height:13px; cursor:pointer; flex-shrink:0; }
+
+  /* SECTION CONTROLS */
+  .section-controls { display:flex; gap:8px; padding:0 16px 10px; flex-wrap:wrap; }
+  .btn-small {
+    font-size:0.72rem; padding:4px 10px; border-radius:4px;
+    border:1px solid #3a4060; background:transparent; color:#8090b0;
+    cursor:pointer; transition:all .15s;
+  }
+  .btn-small:hover { background:#1e2240; color:#d4c9a8; border-color:#5a6080; }
+
+  /* CALCULATE BUTTON */
+  .calc-btn-wrap { text-align:center; margin:20px 0; }
+  .calc-btn {
+    background:linear-gradient(135deg,#7a5000,#c88000,#7a5000);
+    border:2px solid #b8860b; color:#fff8e0;
+    font-size:1rem; font-weight:700; letter-spacing:1px;
+    padding:12px 48px; border-radius:8px; cursor:pointer;
+    text-transform:uppercase; transition:all .2s; box-shadow:0 0 16px #b8860b44;
+  }
+  .calc-btn:hover { background:linear-gradient(135deg,#9a6800,#e09000,#9a6800); box-shadow:0 0 24px #b8860b88; transform:translateY(-1px); }
+  .calc-btn:active { transform:translateY(0); }
+
+  /* RESULTS */
+  #results { margin-top:8px; }
+  .results-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; align-items:start; }
+  @media(max-width:700px){ .results-row { grid-template-columns:1fr; } }
+  .results-panel { background:#161a2a; border:1px solid #2a3050; border-radius:8px; overflow:hidden; }
+  .results-panel-header {
+    padding:10px 14px; font-size:0.85rem; font-weight:600; letter-spacing:0.5px;
+    border-bottom:1px solid #2a3050; display:flex; justify-content:space-between; align-items:center;
+  }
+  .results-panel.guards   .results-panel-header { color:#60a0ff; }
+  .results-panel.mercs    .results-panel-header { color:#a060ff; }
+  .results-panel.monsters .results-panel-header { color:#ff8040; }
+  .results-summary { font-size:0.72rem; color:#6a7090; font-weight:400; }
+  table { width:100%; border-collapse:collapse; font-size:0.82rem; }
+  th { text-align:left; padding:7px 10px; font-size:0.7rem; text-transform:uppercase; letter-spacing:0.5px; color:#6a7090; border-bottom:1px solid #2a3050; }
+  th.right, td.right { text-align:right; }
+  td { padding:6px 10px; border-bottom:1px solid #1e2238; }
+  tr:last-child td { border-bottom:none; }
+  tr:hover td { background:#1c2038; }
+  .qty { font-weight:700; color:#f0c040; }
+  .unit-name { color:#d4c9a8; }
+  .zero-row td { opacity:0.3; }
+  .totals-row td { font-weight:600; color:#f0c040; border-top:1px solid #3a4060; background:#12152a; }
+  .no-units { padding:18px; text-align:center; color:#5a6080; font-size:0.82rem; }
+  .error-msg { background:#2a1010; border:1px solid #804040; color:#ff8080; border-radius:6px; padding:12px 16px; font-size:0.85rem; margin-bottom:16px; }
+
+  /* ACTION BUTTONS (copy / email) */
+  .action-btn-wrap { text-align:center; margin-top:20px; display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+  .action-btn {
+    font-size:0.88rem; font-weight:600; letter-spacing:0.5px;
+    padding:10px 28px; border-radius:8px; cursor:pointer; transition:all .2s;
+  }
+  .copy-btn  { background:transparent; border:2px solid #4a7040; color:#80b070; }
+  .copy-btn:hover  { background:#182218; border-color:#6a9060; color:#a0d090; }
+  .copy-btn.copied { background:#182218; border-color:#60c050; color:#80e060; }
+  .email-btn { background:transparent; border:2px solid #4a5080; color:#8090c0; }
+  .email-btn:hover { background:#1c2040; border-color:#6070a0; color:#a0b0e0; }
+  .email-status { font-size:0.75rem; color:#6a7090; margin-top:6px; text-align:center; }
+</style>
+</head>
+<body>
+
+<header>
+  <div style="font-size:2rem">🛡️</div>
+  <div>
+    <h1>STACKING CALCULATOR</h1>
+    <p>Total Battle — Troop Allocation Tool</p>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- PLAYER INFO -->
+  <div class="player-bar">
+    <div class="player-field">
+      <label>👤 Player Name</label>
+      <input type="text" id="playerName" placeholder="Enter your in-game name">
+    </div>
+    <div class="player-field">
+      <label>✉️ Email Address</label>
+      <input type="email" id="playerEmail" placeholder="Enter your email address">
+    </div>
+  </div>
+
+  <!-- STAT INPUTS -->
+  <div class="stats-grid">
+    <div class="stat-card leadership">
+      <label>⚔️ Leadership</label>
+      <input type="number" id="leadership" value="126500" min="0">
+    </div>
+    <div class="stat-card authority">
+      <label>👑 Authority</label>
+      <input type="number" id="authority" value="63200" min="0">
+    </div>
+    <div class="stat-card dominance">
+      <label>🔥 Dominance</label>
+      <input type="number" id="dominance" value="31200" min="0">
+    </div>
+  </div>
+
+  <!-- GUARDS -->
+  <div class="section guards">
+    <div class="section-header" onclick="toggleSection('guards-body','guards-chev')">
+      <span class="section-title">⚔️ GUARDS &nbsp;<span style="font-size:.75rem;color:#6a7090;font-weight:400">(Leadership)</span></span>
+      <span class="chevron open" id="guards-chev">▼</span>
+    </div>
+    <div id="guards-body">
+      <div class="tier-grid">
+        <table class="tier-table">
+          <thead>
+            <tr>
+              <th style="width:36px"></th>
+              <th class="th-e">E — Cannon</th>
+              <th class="th-g">G — Guard</th>
+              <th class="th-s">S — Specialist</th>
+            </tr>
+          </thead>
+          <tbody id="guards-tier-body"></tbody>
+        </table>
+      </div>
+      <div class="section-controls">
+        <button class="btn-small" onclick="setAllTiers(GUARD_TIER_IDS, true)">Select All</button>
+        <button class="btn-small" onclick="setAllTiers(GUARD_TIER_IDS, false)">Clear All</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MONSTERS -->
+  <div class="section monsters">
+    <div class="section-header" onclick="toggleSection('monsters-body','monsters-chev')">
+      <span class="section-title">🐉 MONSTERS &nbsp;<span style="font-size:.75rem;color:#6a7090;font-weight:400">(Dominance)</span></span>
+      <span class="chevron open" id="monsters-chev">▼</span>
+    </div>
+    <div id="monsters-body">
+      <div class="tier-grid">
+        <table class="tier-table">
+          <thead>
+            <tr>
+              <th style="width:36px"></th>
+              <th class="th-m">M6</th>
+              <th class="th-m">M7</th>
+              <th class="th-m">M8</th>
+              <th class="th-m">M9</th>
+            </tr>
+          </thead>
+          <tbody id="monsters-tier-body"></tbody>
+        </table>
+      </div>
+      <div class="section-controls">
+        <button class="btn-small" onclick="setAllTiers(MONSTER_TIER_IDS, true)">Select All</button>
+        <button class="btn-small" onclick="setAllTiers(MONSTER_TIER_IDS, false)">Clear All</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MERCS -->
+  <div class="section mercs">
+    <div class="section-header" onclick="toggleSection('mercs-body','mercs-chev')">
+      <span class="section-title">👥 MERCS &nbsp;<span style="font-size:.75rem;color:#6a7090;font-weight:400">(Authority)</span></span>
+      <span class="chevron open" id="mercs-chev">▼</span>
+    </div>
+    <div id="mercs-body">
+      <div class="unit-grid" id="mercs-units"></div>
+      <div class="section-controls">
+        <button class="btn-small" onclick="setAllMercs(true)">Select All</button>
+        <button class="btn-small" onclick="setAllMercs(false)">Clear All</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BUTTON -->
+  <div class="calc-btn-wrap">
+    <button class="calc-btn" onclick="calculate()">⚡ CALCULATE STACK</button>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results"></div>
+
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════════
+//  UNIT DATA — All orders match the Google Sheet's H column exactly.
+//  Each tier maps to the correct unit type (E=Cannon, G=Guard, S=Spec)
+// ══════════════════════════════════════════════════════════════════
+
+// ── Guard tiers ──────────────────────────────────────────────────
+// E = Cannon (type C), G = Guard (type G), S = Specialist (type S)
+// Tier IDs match the Google Sheet toggle names (B9=E9, B10=G9, etc.)
+
+const GUARD_TIERS = {
+  // Level 9
+  'E9': {
+    defaultOn: true,
+    units: [
+      {name:'Cannon II',      health:165300, cost:10, order:4}
+    ]
+  },
+  'G9': {
+    defaultOn: true,
+    units: [
+      {name:'Punisher II',    health:16530,  cost:1,  order:25},
+      {name:'Purifier II',    health:16530,  cost:1,  order:26},
+      {name:'Smiter II',      health:33060,  cost:2,  order:32},
+      {name:'Corax II',       health:330600, cost:20, order:38}
+    ]
+  },
+  'S9': {
+    defaultOn: true,
+    units: [
+      {name:'Duelist II',     health:16530,  cost:1,  order:23},
+      {name:'Legitimist II',  health:16530,  cost:1,  order:24},
+      {name:'Whitemane II',   health:33060,  cost:2,  order:31},
+      {name:'Royal Lion II',  health:330600, cost:20, order:37}
+    ]
+  },
+  // Level 8
+  'E8': {
+    defaultOn: true,
+    units: [
+      {name:'Cannon I',       health:91800,  cost:10, order:3}
+    ]
+  },
+  'G8': {
+    defaultOn: true,
+    units: [
+      {name:'Punisher I',     health:9180,   cost:1,  order:19},
+      {name:'Purifier I',     health:9180,   cost:1,  order:20},
+      {name:'Smiter I',       health:18360,  cost:2,  order:28},
+      {name:'Corax I',        health:183600, cost:20, order:36}
+    ]
+  },
+  'S8': {
+    defaultOn: true,
+    units: [
+      {name:'Duelist I',      health:9180,   cost:1,  order:17},
+      {name:'Legitimist I',   health:9180,   cost:1,  order:18},
+      {name:'Whitemain I',    health:18360,  cost:2,  order:27},
+      {name:'Royal Lion I',   health:183600, cost:20, order:35}
+    ]
+  },
+  // Level 7
+  'E7': {
+    defaultOn: false,
+    units: [
+      {name:'Siege Ballister VII', health:51000, cost:10, order:2}
+    ]
+  },
+  'G7': {
+    defaultOn: false,
+    units: [
+      {name:'Heavy halberdier VII', health:5100,  cost:1,  order:12},
+      {name:'Heavy arbalester VII', health:5100,  cost:1,  order:13},
+      {name:'Mounted knight VII',   health:10200, cost:2,  order:22},
+      {name:'Battle griffin VII',   health:102000,cost:20, order:34}
+    ]
+  },
+  'S7': {
+    defaultOn: false,
+    units: [
+      {name:'Deadshot VII',    health:5100,  cost:1,  order:10},
+      {name:'Heavy knight VII',health:5100,  cost:1,  order:11},
+      {name:'Vulture VII',     health:5100,  cost:1,  order:14},
+      {name:'Lion rider VII',  health:10200, cost:2,  order:21}
+    ]
+  },
+  // Level 6
+  'E6': {
+    defaultOn: false,
+    units: [
+      {name:'Siege Ballister VI', health:28400, cost:10, order:1}
+    ]
+  },
+  'G6': {
+    defaultOn: false,
+    units: [
+      {name:'Heavy halberdier VI', health:2820,  cost:1,  order:8},
+      {name:'Heavy arbalester VI', health:2820,  cost:1,  order:9},
+      {name:'Mounted knight VI',   health:5700,  cost:2,  order:16},
+      {name:'Battle griffin VI',   health:57000, cost:20, order:33}
+    ]
+  },
+  'S6': {
+    defaultOn: false,
+    units: [
+      {name:'Deadshot VI',    health:2820, cost:1, order:5},
+      {name:'Heavy knight VI',health:2820, cost:1, order:6},
+      {name:'Vulture VI',     health:2820, cost:1, order:7},
+      {name:'Lion rider VI',  health:5700, cost:2, order:15}
+    ]
+  }
+};
+
+const GUARD_GRID_ROWS = [
+  { level:9, cells:['E9','G9','S9'] },
+  { level:8, cells:['E8','G8','S8'] },
+  { level:7, cells:['E7','G7','S7'] },
+  { level:6, cells:['E6','G6','S6'] }
+];
+const GUARD_TIER_IDS = Object.keys(GUARD_TIERS);
+
+// ── Monster tiers ─────────────────────────────────────────────────
+const MONSTER_TIERS = {
+  'M6': {
+    defaultOn: false,
+    units: [
+      {name:'Troll Rider',        health:330000, cost:30, order:1},
+      {name:'Crystal Dragon',     health:360000, cost:33, order:2},
+      {name:'Jungle Destroyer',   health:390000, cost:34, order:3},
+      {name:'Ruby Golem',         health:390000, cost:35, order:4}
+    ]
+  },
+  'M7': {
+    defaultOn: true,
+    units: [
+      {name:'Ancient Terror',       health:840000,  cost:41, order:5},
+      {name:'Black Dragon',         health:900000,  cost:44, order:6},
+      {name:'Destructive Colossus', health:870000,  cost:43, order:7},
+      {name:'Wind Lord',            health:930000,  cost:45, order:8}
+    ]
+  },
+  'M8': {
+    defaultOn: true,
+    units: [
+      {name:'Trickster I',    health:1920000, cost:52, order:9},
+      {name:'Devastator I',   health:1950000, cost:53, order:10},
+      {name:'Fire Phoenix I', health:1980000, cost:54, order:11},
+      {name:'Kraken I',       health:2010000, cost:55, order:12}
+    ]
+  },
+  'M9': {
+    defaultOn: true,
+    units: [
+      {name:'Trickster II',    health:3450000, cost:52, order:13},
+      {name:'Devastator II',   health:3510000, cost:53, order:14},
+      {name:'Fire Phoenix II', health:3570000, cost:54, order:15},
+      {name:'Kraken II',       health:3630000, cost:55, order:16}
+    ]
+  }
+};
+const MONSTER_TIER_IDS = ['M6','M7','M8','M9'];
+
+// ── Mercs (individual toggles) ───────────────────────────────────
+const MERCS = [
+  {name:'Grim Stalker Leader',          health:31800,   cost:1,  order:1,  defaultOn:true},
+  {name:'Wasp-Man Leader',              health:32400,   cost:1,  order:2,  defaultOn:true},
+  {name:'Highlander',                   health:33000,   cost:1,  order:3,  defaultOn:true},
+  {name:'Slavic warrior',               health:33000,   cost:1,  order:4,  defaultOn:true},
+  {name:'Pounder',                      health:33000,   cost:1,  order:5,  defaultOn:true},
+  {name:'Scarface',                     health:33000,   cost:1,  order:6,  defaultOn:true},
+  {name:'Chitinous Defender Leader',    health:33600,   cost:1,  order:7,  defaultOn:true},
+  {name:'Combat Anteater Leader',       health:34200,   cost:1,  order:8,  defaultOn:true},
+  {name:'Quicksand',                    health:66000,   cost:2,  order:9,  defaultOn:true},
+  {name:'Galloper',                     health:66000,   cost:2,  order:10, defaultOn:true},
+  {name:'Superior Epic Monster Hunter', health:75000,   cost:1,  order:11, defaultOn:true},
+  {name:'Elder Frozen Warden',          health:75000,   cost:1,  order:12, defaultOn:false},
+  {name:'Elder Bounty Hunter',          health:75000,   cost:1,  order:13, defaultOn:false},
+  {name:'Ariel',                        health:330000,  cost:10, order:14, defaultOn:true},
+  {name:'Warregal',                     health:660000,  cost:20, order:15, defaultOn:true},
+  {name:'Jago',                         health:660000,  cost:20, order:16, defaultOn:true},
+  {name:'Demonic Salamander',           health:1230000, cost:38, order:17, defaultOn:true},
+  {name:'Eternal Cannoneer',            health:1320000, cost:40, order:18, defaultOn:true},
+  {name:'Warden',                       health:1410000, cost:43, order:19, defaultOn:true},
+  {name:'Wyvern',                       health:2070000, cost:63, order:20, defaultOn:true},
+  {name:'Grace',                        health:16530,   cost:5,  order:21, defaultOn:false}
+];
+
+// ══════════════════════════════════════════════════════════════════
+//  BUILD UI
+// ══════════════════════════════════════════════════════════════════
+function buildGuardGrid() {
+  const tbody = document.getElementById('guards-tier-body');
+  GUARD_GRID_ROWS.forEach(row => {
+    const tr = document.createElement('tr');
+    const tdLbl = document.createElement('td');
+    tdLbl.className = 'tier-row-label';
+    tdLbl.textContent = row.level;
+    tr.appendChild(tdLbl);
+    row.cells.forEach(tid => {
+      const td = document.createElement('td');
+      const tier = GUARD_TIERS[tid];
+      if (!tier || !tier.units.length) {
+        td.innerHTML = '<span class="tier-empty">—</span>';
+      } else {
+        td.appendChild(makeTierCell(tid, tier));
+      }
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+}
+
+function buildMonsterGrid() {
+  const tbody = document.getElementById('monsters-tier-body');
+  const tr = document.createElement('tr');
+  const tdLbl = document.createElement('td');
+  tdLbl.className = 'tier-row-label';
+  tdLbl.textContent = '';
+  tr.appendChild(tdLbl);
+  MONSTER_TIER_IDS.forEach(tid => {
+    const td = document.createElement('td');
+    td.appendChild(makeTierCell(tid, MONSTER_TIERS[tid]));
+    tr.appendChild(td);
+  });
+  tbody.appendChild(tr);
+}
+
+function makeTierCell(tid, tier) {
+  const div = document.createElement('div');
+  div.className = 'tier-cell' + (tier.defaultOn ? ' active' : '');
+  div.id = 'tc-' + tid;
+
+  const header = document.createElement('div');
+  header.className = 'tier-cell-header';
+  const cb = document.createElement('input');
+  cb.type = 'checkbox';
+  cb.className = 'tier-toggle';
+  cb.id = 'tier-' + tid;
+  cb.checked = tier.defaultOn;
+  cb.addEventListener('change', () => div.classList.toggle('active', cb.checked));
+
+  const lbl = document.createElement('span');
+  lbl.className = 'tier-label';
+  lbl.textContent = tid;
+  header.appendChild(cb);
+  header.appendChild(lbl);
+
+  const unitList = document.createElement('div');
+  unitList.className = 'tier-units';
+  unitList.innerHTML = tier.units.map(u => u.name).join('<br>');
+
+  // Clicking anywhere on the cell toggles it
+  div.addEventListener('click', e => {
+    if (e.target !== cb) { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); }
+  });
+
+  div.appendChild(header);
+  div.appendChild(unitList);
+  return div;
+}
+
+function buildMercList() {
+  const container = document.getElementById('mercs-units');
+  MERCS.forEach(u => {
+    const label = document.createElement('label');
+    label.className = 'unit-checkbox';
+    label.innerHTML = `<input type="checkbox" data-merc="${u.name}" ${u.defaultOn?'checked':''}><span>${u.name}</span>`;
+    container.appendChild(label);
+  });
+}
+
+buildGuardGrid();
+buildMonsterGrid();
+buildMercList();
+
+// ══════════════════════════════════════════════════════════════════
+//  HELPERS
+// ══════════════════════════════════════════════════════════════════
+function toggleSection(bodyId, chevId) {
+  const body = document.getElementById(bodyId);
+  const chev = document.getElementById(chevId);
+  const hidden = body.style.display === 'none';
+  body.style.display = hidden ? '' : 'none';
+  chev.classList.toggle('open', hidden);
+}
+
+function setAllTiers(tierIds, on) {
+  tierIds.forEach(tid => {
+    const cb = document.getElementById('tier-' + tid);
+    const cell = document.getElementById('tc-' + tid);
+    if (cb) { cb.checked = on; if (cell) cell.classList.toggle('active', on); }
+  });
+}
+
+function setAllMercs(on) {
+  document.querySelectorAll('input[data-merc]').forEach(cb => cb.checked = on);
+}
+
+function fmt(n) { return Math.round(n).toLocaleString(); }
+
+// ══════════════════════════════════════════════════════════════════
+//  GET SELECTED UNITS
+// ══════════════════════════════════════════════════════════════════
+function getSelectedGuards() {
+  const units = [];
+  GUARD_TIER_IDS.forEach(tid => {
+    const cb = document.getElementById('tier-' + tid);
+    if (cb && cb.checked) {
+      GUARD_TIERS[tid].units.forEach(u => units.push({...u}));
+    }
+  });
+  return units;
+}
+
+function getSelectedMonsters() {
+  const units = [];
+  MONSTER_TIER_IDS.forEach(tid => {
+    const cb = document.getElementById('tier-' + tid);
+    if (cb && cb.checked) {
+      MONSTER_TIERS[tid].units.forEach(u => units.push({...u}));
+    }
+  });
+  return units;
+}
+
+function getSelectedMercs() {
+  const checked = new Set();
+  document.querySelectorAll('input[data-merc]:checked').forEach(cb => checked.add(cb.dataset.merc));
+  return MERCS.filter(u => checked.has(u.name));
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  CALCULATION ENGINE
+//  Exact replication of Google Sheet formula (V6_Guards):
+//    factor_i = TopFactor - (order_i - 1) * (Top - Bottom) / MAX(1, maxOrder - 1)
+//    h_pattern_i = Cap * factor_i / SUMPRODUCT(factor_j * cost_j / health_j)
+//    qty_i = FLOOR(h_pattern_i / health_i)
+//  Monsters/Mercs: h_pattern = factor * MIN(Cap/SUMPRODUCT, healthCap)
+// ══════════════════════════════════════════════════════════════════
+function calcSection(units, cap, topFactor, bottomFactor, healthCap) {
+  if (!units.length) return [];
+  const maxOrder = Math.max(...units.map(u => u.order));
+  const withFactor = units.map(u => ({
+    ...u,
+    factor: maxOrder <= 1
+      ? topFactor
+      : topFactor - (u.order - 1) * (topFactor - bottomFactor) / Math.max(1, maxOrder - 1)
+  }));
+  const sumproduct = withFactor.reduce((s, u) => s + u.factor * u.cost / u.health, 0);
+  if (sumproduct === 0) return units.map(u => ({...u, qty:0, totalHealth:0}));
+  return withFactor.map(u => {
+    const h_pattern = healthCap === null
+      ? cap * u.factor / sumproduct
+      : u.factor * Math.min(cap / sumproduct, healthCap);
+    const qty = Math.floor(h_pattern / u.health);
+    return { ...u, qty, totalHealth: qty * u.health };
+  });
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  MAIN CALCULATE
+// ══════════════════════════════════════════════════════════════════
+
+// Store last results globally for email
+let lastResults = null;
+
+function calculate() {
+  const leadership = parseFloat(document.getElementById('leadership').value) || 0;
+  const authority  = parseFloat(document.getElementById('authority').value)  || 0;
+  const dominance  = parseFloat(document.getElementById('dominance').value)  || 0;
+
+  const selGuards   = getSelectedGuards();
+  const selMonsters = getSelectedMonsters();
+  const selMercs    = getSelectedMercs();
+
+  const resultsDiv = document.getElementById('results');
+  if (!selGuards.length && !selMonsters.length && !selMercs.length) {
+    resultsDiv.innerHTML = '<div class="error-msg">⚠️ Please select at least one unit tier.</div>';
+    return;
+  }
+
+  // Guards: TopFactor=1.0, BottomFactor=0.99, no health cap
+  const guardResults = calcSection(selGuards, leadership, 1.0, 0.99, null);
+
+  // Monsters: TopFactor=1.0, BottomFactor=1.0, healthCap = min guard total health - 100
+  const gHealths = guardResults.filter(u => u.qty > 0).map(u => u.totalHealth);
+  const minGuardH = gHealths.length ? Math.min(...gHealths) - 100 : null;
+  const monsterResults = calcSection(selMonsters, dominance, 1.0, 1.0, minGuardH);
+
+  // Mercs: TopFactor=1.0, BottomFactor=1.0, healthCap = min monster total health - 100
+  const mHealths = monsterResults.filter(u => u.qty > 0).map(u => u.totalHealth);
+  const minMonH = mHealths.length ? Math.min(...mHealths) - 100 : null;
+  const mercResults = calcSection(selMercs, authority, 1.0, 1.0, minMonH);
+
+  // Sort each section by qty ascending (smallest qty = rarest/largest unit at top)
+  const sort = arr => [...arr].sort((a, b) => a.qty - b.qty);
+  const sortedGuards   = sort(guardResults);
+  const sortedMonsters = sort(monsterResults);
+  const sortedMercs    = sort(mercResults);
+
+  // Save for email
+  lastResults = {
+    leadership, authority, dominance,
+    guards: sortedGuards, monsters: sortedMonsters, mercs: sortedMercs
+  };
+
+  // Render
+  resultsDiv.innerHTML = '';
+  const row = document.createElement('div');
+  row.className = 'results-row';
+  if (sortedGuards.length)   row.appendChild(makePanel('guards',   '⚔️ Guards',   sortedGuards,   'Leadership'));
+  if (sortedMonsters.length) row.appendChild(makePanel('monsters', '🐉 Monsters', sortedMonsters, 'Dominance'));
+  if (sortedMercs.length)    row.appendChild(makePanel('mercs',    '👥 Mercs',    sortedMercs,    'Authority'));
+  resultsDiv.appendChild(row);
+
+  // Action buttons
+  const actionWrap = document.createElement('div');
+  actionWrap.innerHTML = `
+    <div class="action-btn-wrap">
+      <button class="action-btn copy-btn" id="copyBtn" onclick="copyResults()">📋 Copy Results</button>
+      <button class="action-btn email-btn" onclick="emailResults()">✉️ Email Results</button>
+    </div>
+    <div class="email-status" id="emailStatus"></div>`;
+  resultsDiv.appendChild(actionWrap);
+
+  resultsDiv.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  RENDER A RESULTS PANEL
+// ══════════════════════════════════════════════════════════════════
+function makePanel(cssClass, title, units, statLabel) {
+  const totalQty = units.reduce((s, u) => s + u.qty, 0);
+  const div = document.createElement('div');
+  div.className = `results-panel ${cssClass}`;
+
+  let rows = '';
+  units.forEach(u => {
+    rows += `<tr class="${u.qty === 0 ? ' zero-row' : ''}">
+      <td class="unit-name">${u.name}</td>
+      <td class="qty right">${fmt(u.qty)}</td>
+    </tr>`;
+  });
+
+  div.innerHTML = `
+    <div class="results-panel-header">
+      <span>${title} <span style="font-size:.7rem;color:#6a7090;font-weight:400">(${statLabel})</span></span>
+      <span class="results-summary">${fmt(totalQty)} troops</span>
+    </div>
+    <table>
+      <thead><tr><th>Unit</th><th class="right">Qty</th></tr></thead>
+      <tbody>
+        ${rows}
+        <tr class="totals-row"><td>TOTAL</td><td class="right">${fmt(totalQty)}</td></tr>
+      </tbody>
+    </table>`;
+  return div;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  FORMAT RESULTS AS PLAIN TEXT (shared by Copy and Email)
+// ══════════════════════════════════════════════════════════════════
+function formatResults() {
+  if (!lastResults) return '';
+  const playerName = document.getElementById('playerName').value.trim() || 'Player';
+  const { leadership, authority, dominance, guards, monsters, mercs } = lastResults;
+
+  function section(label, units) {
+    if (!units.length) return '';
+    const active = units.filter(u => u.qty > 0);
+    if (!active.length) return '';
+    const lines = active.map(u => `  ${u.name.padEnd(28)} ${String(u.qty.toLocaleString()).padStart(7)}`).join('\n');
+    const total  = active.reduce((s,u) => s + u.qty, 0);
+    return `${label}\n${'-'.repeat(38)}\n${lines}\n  ${'TOTAL'.padEnd(28)} ${String(total.toLocaleString()).padStart(7)}\n\n`;
+  }
+
+  return [
+    `TOTAL BATTLE — STACKING RESULTS`,
+    `Player : ${playerName}`,
+    `Date   : ${new Date().toLocaleDateString()}`,
+    ``,
+    `STATS`,
+    `-`.repeat(38),
+    `  Leadership : ${leadership.toLocaleString()}`,
+    `  Authority  : ${authority.toLocaleString()}`,
+    `  Dominance  : ${dominance.toLocaleString()}`,
+    ``,
+    section('GUARDS  (Leadership)', guards),
+    section('MONSTERS  (Dominance)', monsters),
+    section('MERCS  (Authority)', mercs),
+    `Generated by Total Battle Stacking Calculator`
+  ].join('\n');
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  COPY RESULTS TO CLIPBOARD
+// ══════════════════════════════════════════════════════════════════
+function copyResults() {
+  const text = formatResults();
+  if (!text) return;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✅ Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = '📋 Copy Results'; btn.classList.remove('copied'); }, 2500);
+  }).catch(() => {
+    // Fallback for older browsers
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy');
+    document.body.removeChild(ta);
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✅ Copied!';
+    setTimeout(() => { btn.textContent = '📋 Copy Results'; }, 2500);
+  });
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  EMAIL RESULTS VIA EMAILJS
+//
+//  TO SET UP (one-time, ~5 minutes):
+//  1. Go to https://www.emailjs.com and create a free account
+//  2. Add a Gmail service → copy your Service ID into EMAILJS_SERVICE_ID below
+//  3. Create an Email Template with these variables:
+//       {{to_email}}  {{player_name}}  {{results_text}}  {{date}}
+//     Copy the Template ID into EMAILJS_TEMPLATE_ID below
+//  4. Go to Account → API Keys → copy your Public Key into EMAILJS_PUBLIC_KEY below
+//  5. That's it — the Send button will work for anyone visiting the page
+//
+//  Free tier: 200 emails/month. Upgrade plans available at emailjs.com.
+// ══════════════════════════════════════════════════════════════════
+const EMAILJS_PUBLIC_KEY  = 'YOUR_PUBLIC_KEY';   // ← replace
+const EMAILJS_SERVICE_ID  = 'YOUR_SERVICE_ID';   // ← replace
+const EMAILJS_TEMPLATE_ID = 'YOUR_TEMPLATE_ID';  // ← replace
+
+function emailResults() {
+  if (!lastResults) return;
+  const playerName  = document.getElementById('playerName').value.trim() || 'Player';
+  const playerEmail = document.getElementById('playerEmail').value.trim();
+  const statusEl    = document.getElementById('emailStatus');
+
+  if (!playerEmail) {
+    statusEl.textContent = '⚠️ Please enter an email address above first.';
+    statusEl.style.color = '#ff8080';
+    return;
+  }
+
+  // Check if EmailJS has been configured
+  if (EMAILJS_PUBLIC_KEY === 'YOUR_PUBLIC_KEY') {
+    statusEl.textContent = '⚠️ EmailJS not configured yet — use Copy Results for now.';
+    statusEl.style.color = '#ffaa40';
+    return;
+  }
+
+  statusEl.textContent = 'Sending…';
+  statusEl.style.color = '#8090b0';
+
+  emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+    to_email    : playerEmail,
+    player_name : playerName,
+    results_text: formatResults(),
+    date        : new Date().toLocaleDateString()
+  }, EMAILJS_PUBLIC_KEY)
+  .then(() => {
+    statusEl.textContent = `✅ Results sent to ${playerEmail}`;
+    statusEl.style.color = '#80c080';
+  })
+  .catch(err => {
+    statusEl.textContent = `❌ Send failed — ${err.text || 'check your EmailJS settings'}`;
+    statusEl.style.color = '#ff8080';
+  });
+}
+
+window.addEventListener('load', () => calculate());
+</script>
+</body>
+</html>
